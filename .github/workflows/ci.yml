@@ -15,3 +15,11 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run pytest -q
+      # Lab 101/050 builds namespaces and control groups, which need root with CAP_SYS_ADMIN.
+      # It gets that inside its own container, the same one a learner uses. The sysctl lets
+      # an ordinary user in that container create a user namespace (Ubuntu runners refuse
+      # by default), so the user namespace step is tested too.
+      - name: Lab 101/050 inside its Linux box
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          labs/101-050-systems-and-isolation/run-lab.sh python3 -m pytest -q -p no:cacheprovider -rs /repo/labs/101-050-systems-and-isolation

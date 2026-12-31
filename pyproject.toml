@@ -14,7 +14,12 @@ dev = ["pytest>=8.0", "ruff>=0.6"]
 [tool.pytest.ini_options]
 testpaths = ["tests", "labs"]
 # Each lab folder is on the import path, so a lab's package imports by its own name.
-pythonpath = [".", "labs/101-020-web-and-api-attacks", "labs/101-040-applied-cryptography"]
+pythonpath = [
+    ".",
+    "labs/101-020-web-and-api-attacks",
+    "labs/101-040-applied-cryptography",
+    "labs/101-050-systems-and-isolation",
+]
 # Lab test folders share file names; importlib mode keeps them apart.
 addopts = "--import-mode=importlib"
 markers = ["linux: needs Linux kernel features (namespaces, seccomp); skipped elsewhere"]
