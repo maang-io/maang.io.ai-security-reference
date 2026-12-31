@@ -1,0 +1,18 @@
+[project]
+name = "ai-security-reference"
+version = "0.1.0"
+description = "Reference code for the maang.io AI Security Engineer course"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "labs"]
+pythonpath = ["."]
+markers = ["linux: needs Linux kernel features (namespaces, seccomp); skipped elsewhere"]
+
+[tool.ruff]
+line-length = 100

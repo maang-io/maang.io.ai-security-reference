@@ -1,0 +1,26 @@
+# maang.io AI Security Engineer: reference code
+
+Runnable lab code for the maang.io AI Security Engineer course. Each lab has a target, an
+attack that works against it, a fix, and the same attack failing against the fix.
+
+> **The lab targets are vulnerable on purpose.** They exist to be attacked on your own
+> machine. They bind to `127.0.0.1` only. Do not deploy them, and do not point the attack
+> scripts at any system you do not own.
+
+## Run it
+
+```bash
+uv sync
+uv run pytest -q
+```
+
+Tests marked `linux` need Linux kernel features and are skipped on other systems. On macOS
+or Windows, run them in Docker as each lab's README shows.
+
+## Labs
+
+Each lab is tagged `lab-<tier>-<NNN>`, so a lesson can point at the exact code it quotes.
+
+| Lab | Tag | Folder |
+|---|---|---|
+| _none yet_ | | |
