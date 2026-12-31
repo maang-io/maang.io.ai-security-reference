@@ -23,4 +23,4 @@ Each lab is tagged `lab-<tier>-<NNN>`, so a lesson can point at the exact code i
 
 | Lab | Tag | Folder |
 |---|---|---|
-| _none yet_ | | |
+| [Find and Fix Five Bugs](labs/101-020-web-and-api-attacks/): a notes API with SQL injection, command injection, two access control bugs and SSRF | `lab-101-020` | `labs/101-020-web-and-api-attacks/` |
