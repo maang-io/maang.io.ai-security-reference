@@ -8,3 +8,9 @@ dist/
 .DS_Store
 # A learner's own working copy of a lab target
 labs/*/notesapi/mine.py
+# Lab 101/040: key material and files the lab creates at run time
+.keyservice/
+.signing/
+*.enc
+*.sig
+*.pem

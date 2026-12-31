@@ -4,7 +4,9 @@ version = "0.1.0"
 description = "Reference code for the maang.io AI Security Engineer course"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "cryptography>=44",
+]
 
 [dependency-groups]
 dev = ["pytest>=8.0", "ruff>=0.6"]
@@ -12,7 +14,7 @@ dev = ["pytest>=8.0", "ruff>=0.6"]
 [tool.pytest.ini_options]
 testpaths = ["tests", "labs"]
 # Each lab folder is on the import path, so a lab's package imports by its own name.
-pythonpath = [".", "labs/101-020-web-and-api-attacks"]
+pythonpath = [".", "labs/101-020-web-and-api-attacks", "labs/101-040-applied-cryptography"]
 # Lab test folders share file names; importlib mode keeps them apart.
 addopts = "--import-mode=importlib"
 markers = ["linux: needs Linux kernel features (namespaces, seccomp); skipped elsewhere"]

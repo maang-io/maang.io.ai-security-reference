@@ -24,3 +24,4 @@ Each lab is tagged `lab-<tier>-<NNN>`, so a lesson can point at the exact code i
 | Lab | Tag | Folder |
 |---|---|---|
 | [Find and Fix Five Bugs](labs/101-020-web-and-api-attacks/): a notes API with SQL injection, command injection, two access control bugs and SSRF | `lab-101-020` | `labs/101-020-web-and-api-attacks/` |
+| [Encrypt, Sign and Verify](labs/101-040-applied-cryptography/): envelope encryption with a wrapped data key, Ed25519 signing, three misuse mistakes with their corrections, and a TLS demo on loopback | `lab-101-040` | `labs/101-040-applied-cryptography/` |
