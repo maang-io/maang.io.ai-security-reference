@@ -19,6 +19,7 @@ pythonpath = [
     "labs/101-020-web-and-api-attacks",
     "labs/101-040-applied-cryptography",
     "labs/101-050-systems-and-isolation",
+    "labs/401-040-coding-and-code-review-rounds",
 ]
 # Lab test folders share file names; importlib mode keeps them apart.
 addopts = "--import-mode=importlib"

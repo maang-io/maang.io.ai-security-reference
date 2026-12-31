@@ -14,3 +14,5 @@ labs/*/notesapi/mine.py
 *.enc
 *.sig
 *.pem
+# Lab 401/040: a learner's own answer to a coding prompt
+labs/*/secrounds/practice/coding/*/attempt.py
