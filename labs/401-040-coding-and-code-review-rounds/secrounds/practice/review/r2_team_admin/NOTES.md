@@ -6,7 +6,7 @@ One finding: `remove_member` does not check that the actor is an admin. High.
 
 ## What the code does
 
-Four functions manage the members of a team: list them, invite one, remove one, and change a role. Input enters as `email`, `member_id` and `role` from the request, and `actor` is the signed-in member that the caller loads from the session. Every query is limited to the actor's own team, so the code can reach only that team's rows in `members`.
+Four functions manage the members of a team: list them, invite one, remove one, and change a role. Input enters as `email`, `member_id` and `role` from the request, and `actor` is the signed-in member that the caller loads from the session. Every lookup is limited to the actor's own team. The one `UPDATE` in `change_role` has no team clause, and it runs on a row that `_get_member` has just checked. So the code can reach only that team's rows in `members`.
 
 ## Findings
 
@@ -39,7 +39,7 @@ Four functions manage the members of a team: list them, invite one, remove one, 
 - `list_members` has no admin check, and that is right. Members may see their own team.
 - `invite_member` takes the team from `actor.team_id`, not from the request, so nobody can invite into another team.
 - `change_role` accepts only a role from `ROLES`.
-- The `DELETE` repeats `team_id = ?`. The row was already checked, so this is a second safeguard and costs nothing.
+- The `DELETE` repeats `team_id = ?`. The row was already checked, so this is a second safeguard and costs nothing. The `UPDATE` in `change_role` does not repeat it. That is correct today, because `_get_member` has just checked the row, and you may suggest the same second safeguard there.
 - All SQL uses bound parameters.
 
 ## Questions a strong reviewer asks

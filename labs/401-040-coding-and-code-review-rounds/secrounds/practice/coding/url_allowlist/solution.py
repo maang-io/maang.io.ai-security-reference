@@ -81,6 +81,10 @@ def check_url(
             raise Refused("resolver returned something that is not an IP address") from None
         # "::ffff:127.0.0.1" is IPv4 loopback written as IPv6. Judge the IPv4 address.
         mapped = getattr(address, "ipv4_mapped", None)
+        # "::127.0.0.1" and "::ffff:0:127.0.0.1" also carry an IPv4 address in the last 32
+        # bits, and is_global is True for them. No public service uses these forms.
+        if address.version == 6 and int(address) >> 32 in (0, 0xFFFF0000):
+            raise Refused("host resolves to an IPv6 form that embeds an IPv4 address")
         if not (mapped or address).is_global:
             raise Refused("host resolves to an address that is not public")
     return Target("https", host, port, tuple(addresses))

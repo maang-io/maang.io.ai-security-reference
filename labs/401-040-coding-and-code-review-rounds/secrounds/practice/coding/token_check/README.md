@@ -50,7 +50,7 @@ through `from hmac import compare_digest`, or those tests cannot see the call. D
 | Expiry | Tests `now > expires_at`, so the token still works at the exact expiry time. Calls `time.time()` directly, so the test must sleep. | Tests `now >= expires_at` with an injected clock. |
 | Malformed input | Raises on `None`, on a token with no dot, or on non-ASCII text. `hmac.compare_digest` raises `TypeError` for a `str` that is not ASCII. | Returns `None` for a non-string, a missing dot, an empty part, non-ASCII text and anything longer than 512 characters. |
 | Why it failed | Returns or logs "expired", "unknown id" or "bad secret". The caller learns which ids exist. | Returns `None` for all of them. |
-| `ttl_seconds <= 0` | Issues a token that is already expired, or one that never expires. | Raises `ValueError`. |
+| `ttl_seconds` that is zero, negative, infinite or NaN | Issues a token that is already expired, or one that never expires: `float("inf")` is greater than zero. | Raises `ValueError` unless the value is finite (`math.isfinite`) and greater than zero. |
 | Errors and logs | Puts the token in an exception message. | Never formats the token or the secret into any message. |
 
 ## Follow-ups an interviewer may ask

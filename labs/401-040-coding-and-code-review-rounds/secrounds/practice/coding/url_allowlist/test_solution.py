@@ -163,6 +163,26 @@ def test_ipv4_mapped_ipv6_address_is_judged_as_ipv4(address):
         check_url("https://allowed.example/", ALLOWED, resolver=resolver_returning(address))
 
 
+@pytest.mark.parametrize(
+    "address",
+    [
+        "::127.0.0.1",
+        "::10.0.0.5",
+        "::169.254.169.254",
+        f"::{PUBLIC_V4}",
+        "::ffff:0:127.0.0.1",
+        "::ffff:0:10.0.0.5",
+        f"::ffff:0:{PUBLIC_V4}",
+    ],
+)
+def test_other_ipv6_forms_that_embed_an_ipv4_address_are_refused(address):
+    """`is_global` is True for these, so the solution refuses the two prefixes itself."""
+    with pytest.raises(Refused):
+        check_url("https://allowed.example/", ALLOWED, resolver=resolver_returning(address))
+    with pytest.raises(Refused):
+        check_url(f"https://[{address}]/", {address}, resolver=never_called)
+
+
 def test_empty_or_failed_resolution_is_refused():
     def failing(host):
         raise OSError("name does not resolve")

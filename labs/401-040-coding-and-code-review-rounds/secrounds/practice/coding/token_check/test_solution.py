@@ -121,8 +121,8 @@ def test_malformed_input_returns_none_and_never_raises(store, bad):
     assert store.verify(bad) is None
 
 
-@pytest.mark.parametrize("ttl", [0, -1, float("nan")])
-def test_ttl_that_is_not_positive_raises(store, ttl):
+@pytest.mark.parametrize("ttl", [0, -1, float("nan"), float("inf"), float("-inf")])
+def test_ttl_that_is_not_positive_and_finite_raises(store, ttl):
     with pytest.raises(ValueError):
         store.issue("alice", ttl)
     assert store._records == {}

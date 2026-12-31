@@ -41,17 +41,18 @@ the timer ends.
 | Case | What a first answer does | What a strong answer does |
 |------|--------------------------|---------------------------|
 | `key=value` and `key: value` | Replaces the word `password` wherever it appears. | Matches a sensitive key followed by `=` or `:` and replaces only the value. |
-| Key as a suffix: `db_password`, `access_token` | Matches the exact key `password` only. | Matches a key that ENDS with a sensitive word. `token_count=5` is not touched. |
+| Key as a suffix: `db_password`, `access_token`, `aws_secret_access_key` | Matches the exact key `password` only. | Matches a key that ENDS with a sensitive word, including `secret_key`, `private_key` and `access_key`. `token_count=5` is not touched. |
 | Prose: "token bucket refilled" | Redacts the next word. | Requires `=` or `:` after the key, so prose is unchanged. |
 | JSON: `"password": "value"` | Handles `key=value` only. | Allows a quote after the key and a quoted value, and keeps the quotes. |
 | Quoted value with spaces | Stops at the first space and leaves the rest of the secret. | Reads to the closing quote, allows `\"` inside, and reads to the end of the line if the quote never closes. |
 | Unquoted value that contains `&` or `,` | Stops at the separator and leaves the rest of the secret. | Reads to the next whitespace. It removes a little too much, which is the safer error. |
-| `Authorization: Bearer <value>` | Redacts the word `Bearer` and leaves the credential. | Keeps the scheme (`Bearer`, `Basic`) and replaces the credential. |
+| `Authorization: <scheme> <value>` | Redacts the word `Bearer` and leaves the credential, or handles `Bearer` only and leaves a `Token` or `Digest` credential. | Keeps a known scheme word (`Bearer`, `Basic`, `Digest`, `Token` and a few more) and replaces everything after it, to the end of the line. An unknown first word is replaced too, because it may be the credential. |
 | `Cookie:` and `Set-Cookie:` | Redacts the first `name=value` pair only. | Redacts to the end of the line. |
 | `scheme://user:pass@host` | Does not look inside URLs. | Replaces the password and keeps the user and the host. |
 | Private key block, JSON Web Token shape | Has no rule, because there is no key name. | Matches the shape: the `BEGIN ... PRIVATE KEY` marker, and three base64url segments that start with `eyJ`. |
 | Slow patterns | Writes `[\w.-]*password` or `(\w+\.)+`. On a long hostile line these take time that grows with the square of the length, or worse. | Writes every pattern so that its time is linear, and says why in a comment beside it. |
 | Very long line | Runs every pattern over 10 MB. | Cuts the line to 16,384 characters before the patterns run, and adds a visible marker. |
+| Line that grows past the limit | Cuts the redacted text to fit and adds no marker, because the input was not too long. | Adds the marker whenever text is dropped, also when the cut happens after redaction. |
 | CR and LF in a value | Writes them as they are. A value can then start a second, forged log line. | Replaces them with the two-character sequences `\r` and `\n`. |
 | Running twice | `redact(redact(x))` changes the line again. | The output of `redact` is a fixed point: a second pass changes nothing. |
 
@@ -79,11 +80,14 @@ message field.
 
 ## What still gets through
 
-- **A secret under a key the redactor does not know.** `pwd=...`, `session=...` or
-  `x-upstream-credential: ...` pass unchanged. A list of key names is never finished.
+- **A secret under a key the redactor does not know.** `pwd=...`, `session=...`,
+  `signing_key=...`, `ssh-key=...` or `x-upstream-credential: ...` pass unchanged. A list of
+  key names is never finished.
 - **A secret with no key and no known shape.** A random API key in the middle of a sentence,
   or a bare `Bearer abc123` with no `Authorization` key in front, looks like any other word.
-- **An unquoted value that contains a space.** `password=two words` loses only `two`.
+- **An unquoted value that contains a space.** `password=two words` loses only `two`. The
+  `Authorization` and `Cookie` rules are the exception: they replace to the end of the line,
+  so any text after such a header on the same line is lost as well.
 - **A secret that crosses the cut.** A token that starts before character 16,384 and ends after
   it may no longer match its pattern. The part after the cut is dropped, but the part before it
   can stay.

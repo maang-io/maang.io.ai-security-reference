@@ -37,7 +37,7 @@ def test_a_reset_sets_a_new_scrypt_hash_for_that_user_only():
     db = make_db()
     token = request_token(db, "ada@shop.example")
     assert sample.complete_reset(db, token, NEW_PASSWORD, now=NOW + timedelta(minutes=5)) is True
-    assert password_hash(db, 1).startswith("scrypt$16384$8$1$")
+    assert password_hash(db, 1).startswith("scrypt$131072$8$1$")
     assert password_hash(db, 2) == OLD_HASH
 
 
@@ -48,6 +48,16 @@ def test_the_reset_token_is_single_use():
     first = password_hash(db, 1)
     assert sample.complete_reset(db, token, "another-fake-password", now=NOW) is False
     assert password_hash(db, 1) == first
+
+
+def test_a_short_new_password_is_refused_and_does_not_use_up_the_token():
+    db = make_db()
+    token = request_token(db, "ada@shop.example")
+    for short in ("", "x" * (sample.MIN_PASSWORD_LENGTH - 1)):
+        assert sample.complete_reset(db, token, short, now=NOW) is False
+    assert password_hash(db, 1) == OLD_HASH
+    assert db.execute("SELECT used FROM reset_tokens").fetchall() == [(0,)]
+    assert sample.complete_reset(db, token, "x" * sample.MIN_PASSWORD_LENGTH, now=NOW) is True
 
 
 def test_an_expired_token_is_refused():

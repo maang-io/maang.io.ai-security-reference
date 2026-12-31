@@ -141,3 +141,21 @@ def test_malformed_entry_fails_without_raising(log):
     result = verify(entries)
     assert not result.ok and result.first_bad_index == 1
     assert not verify(["not-a-dict"]).ok
+
+
+@pytest.mark.parametrize("bad", [None, "text", 42, {"index": 0}, ({"index": 0},)])
+def test_input_that_is_not_a_list_fails_without_raising(bad):
+    result = verify(bad)
+    assert not result.ok and result.first_bad_index is None and result.reason
+
+
+def test_record_nested_too_deeply_fails_without_raising(log):
+    deep: dict = {}
+    inner = deep
+    for _ in range(100_000):
+        inner["a"] = {}
+        inner = inner["a"]
+    entries = log.entries
+    entries[1]["record"] = deep
+    result = verify(entries)
+    assert not result.ok and result.first_bad_index == 1 and result.reason

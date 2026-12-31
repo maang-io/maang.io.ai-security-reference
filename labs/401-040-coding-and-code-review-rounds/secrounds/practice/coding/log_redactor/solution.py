@@ -29,6 +29,19 @@ _USERINFO = re.compile(r"(://[^\s/:@]{0,256}:)[^\s/@]{1,256}(@)")
 # an unquoted value runs to the end of the line.
 # Linear: bounded gaps, then one `.+` that consumes the rest of the line in a single match.
 _COOKIE = re.compile(r"""(cookie[ \t]{0,8}[:=][ \t]{0,8})(?=[^\s"'])(.+)""", _FLAGS)
+# An Authorization header: the value is "<scheme> <credentials>", and the credentials can
+# hold spaces and commas (Digest sends several name="value" parts). A known scheme word is
+# kept and everything after it goes, to the end of the line. An unknown first word is not
+# kept, because it may be the credential itself. A quoted value (JSON) ends at its quote.
+# Linear: a fixed word, bounded gaps, a fixed list of scheme words, then one `.+` that
+# consumes the rest of the line in a single match. The quoted branches are as in _PAIR.
+_AUTH = re.compile(
+    r"""(authorization["']?[ \t]{0,8}[:=][ \t]{0,8})"""
+    r"""(?:(?P<dq>"(?:[^"\\]|\\.)*(?:"|\\?\Z))"""
+    r"""|(?P<sq>'(?:[^'\\]|\\.)*(?:'|\\?\Z))"""
+    r"""|(?=\S)(?P<scheme>(?:Bearer|Basic|Digest|Token|Negotiate|NTLM|DPoP)[ ]{1,8}(?=\S))?.+)""",
+    _FLAGS,
+)
 # key=value, key: value and "key": "value", where the key ENDS with a sensitive word.
 # The word must be followed by "=" or ":", so prose such as "token bucket" is not touched.
 # An unquoted value runs to the next whitespace. Stopping earlier (at "&" or ",") would
@@ -37,11 +50,11 @@ _COOKIE = re.compile(r"""(cookie[ \t]{0,8}[:=][ \t]{0,8})(?=[^\s"'])(.+)""", _FL
 # rescan a long word from every position). In the quoted branches the two alternatives
 # start with different characters ("\" or not), so there is one way to match any text.
 _PAIR = re.compile(
-    r"""((?:passw(?:or)?d|secret|token|api[_-]?key|authorization|cookie)["']?"""
+    r"""((?:passw(?:or)?d|secret|token|(?:api|secret|private|access)[_-]?key|cookie)["']?"""
     r"""[ \t]{0,8}[:=][ \t]{0,8})"""
     r"""(?:(?P<dq>"(?:[^"\\]|\\.)*(?:"|\\?\Z))"""
     r"""|(?P<sq>'(?:[^'\\]|\\.)*(?:'|\\?\Z))"""
-    r"""|(?P<scheme>(?:Bearer|Basic)[ ]{1,8})?\S+)""",
+    r"""|\S+)""",
     _FLAGS,
 )
 
@@ -52,7 +65,7 @@ def _pair(match: re.Match[str]) -> str:
         return f'{match[1]}"{MARK}"'
     if match["sq"] is not None:
         return f"{match[1]}'{MARK}'"
-    return f"{match[1]}{match['scheme'] or ''}{MARK}"
+    return f"{match[1]}{match.groupdict().get('scheme') or ''}{MARK}"
 
 
 def _apply_rules(text: str) -> str:
@@ -63,6 +76,7 @@ def _apply_rules(text: str) -> str:
     text = _JWT.sub(MARK, text)
     text = _USERINFO.sub(rf"\1{MARK}\2", text)
     text = _COOKIE.sub(rf"\1{MARK}", text)
+    text = _AUTH.sub(_pair, text)
     return _PAIR.sub(_pair, text)
 
 
@@ -82,6 +96,7 @@ def redact(line: str) -> str:
     # Redaction can make text longer ("token=a" grows). Keep less until the result fits,
     # so that the output body is never longer than MAX_LINE.
     while len(out) > MAX_LINE:
+        truncated = True  # text is dropped here too, so the marker must say so
         kept = kept[: len(kept) * 3 // 4]
         out = _apply_rules(kept)
     return out + TRUNCATED if truncated else out

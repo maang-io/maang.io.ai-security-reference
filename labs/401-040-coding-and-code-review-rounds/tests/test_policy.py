@@ -141,6 +141,7 @@ def test_many_stars_on_a_long_value_stay_fast(root):
         Call("read_file", ["docs/readme.md"]),
         Call("read_file", {str(i): "v" for i in range(40)}),
         Call("r" * 500, {}),
+        Call("read_file", {"p" * 500: "docs/readme.md"}),
         Call(None, {}),
         "read_file docs/readme.md",
     ],

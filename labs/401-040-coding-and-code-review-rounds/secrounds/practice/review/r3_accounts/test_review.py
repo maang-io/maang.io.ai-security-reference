@@ -70,6 +70,34 @@ def test_the_stored_password_field_is_not_the_bare_sha256_of_the_password(module
     assert stored_hash(db, "ada@shop.example") != hashlib.sha256(PASSWORD.encode()).hexdigest()
 
 
+def test_the_fixed_version_stores_scrypt_with_its_settings_and_refuses_bad_rows():
+    """Settings: the first scrypt setting in the OWASP Password Storage Cheat Sheet."""
+    stored = fixed._hash_password(PASSWORD)
+    assert stored.startswith("scrypt$131072$8$1$")
+    # A row with settings above the memory limit, or one that is damaged, is refused.
+    _, _, _, _, salt_hex, hash_hex = stored.split("$")
+    assert fixed._verify_password(PASSWORD, f"scrypt${2**30}$8$1${salt_hex}${hash_hex}") is False
+    assert fixed._verify_password(PASSWORD, "scrypt$0$8$1$00$00") is False
+    assert fixed._verify_password(PASSWORD, hashlib.sha256(PASSWORD.encode()).hexdigest()) is False
+
+
+@pytest.mark.parametrize("presented", ["", None, 42, b"fake-service-token-for-tests"])
+def test_the_fixed_version_refuses_a_value_that_is_not_a_non_empty_string(presented, monkeypatch):
+    monkeypatch.setenv("BILLING_SERVICE_TOKEN", FAKE_TOKEN)
+    assert fixed.check_service_token(presented) is False
+
+
+def test_the_fixed_version_raises_when_the_configured_token_is_empty_or_missing(monkeypatch):
+    """An empty configured token must never match an empty header."""
+    monkeypatch.setenv("BILLING_SERVICE_TOKEN", "")
+    for presented in ("", FAKE_TOKEN):
+        with pytest.raises(RuntimeError):
+            fixed.check_service_token(presented)
+    monkeypatch.delenv("BILLING_SERVICE_TOKEN")
+    with pytest.raises(KeyError):
+        fixed.check_service_token("")
+
+
 @pytest.mark.parametrize("module", FIXED_ONLY)
 def test_two_users_with_the_same_password_get_different_stored_values(module):
     """A salt for each user means equal passwords do not show as equal rows."""

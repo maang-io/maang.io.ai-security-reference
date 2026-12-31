@@ -11,9 +11,11 @@ import sqlite3
 MIN_PASSWORD_LENGTH = 10
 
 # scrypt cost settings: N (CPU and memory cost), r (block size), p (parallelism).
-SCRYPT_N = 2**14
+SCRYPT_N = 2**17
 SCRYPT_R = 8
 SCRYPT_P = 1
+# These settings need 128 MiB, which is more than hashlib's default limit of 32 MiB.
+SCRYPT_MAXMEM = 2**28
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -28,7 +30,9 @@ def _normalise(email: str) -> str:
 
 
 def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
-    return hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, dklen=32)
+    return hashlib.scrypt(
+        password.encode(), salt=salt, n=n, r=r, p=p, maxmem=SCRYPT_MAXMEM, dklen=32
+    )
 
 
 def _hash_password(password: str) -> str:
@@ -76,4 +80,8 @@ def login(db: sqlite3.Connection, email: str, password: str) -> bool:
 def check_service_token(presented: str) -> bool:
     """Check the ``X-Service-Token`` header that the billing service sends with each call."""
     expected = os.environ["BILLING_SERVICE_TOKEN"]
+    if not expected:
+        raise RuntimeError("BILLING_SERVICE_TOKEN is set but empty")
+    if not isinstance(presented, str) or not presented:
+        return False
     return hmac.compare_digest(presented.encode(), expected.encode())

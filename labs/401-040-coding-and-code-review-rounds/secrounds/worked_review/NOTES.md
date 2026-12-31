@@ -88,7 +88,7 @@ check, so it can name a file outside the export folder.
 | Line that looks suspicious | Why it is fine |
 |---|---|
 | `hashlib.sha256(content.encode()).hexdigest()` | It is a checksum of the export, so that a download can be compared with what was written. Nothing secret is hashed and nobody is authenticated by it. |
-| `path = os.path.join(EXPORT_DIR, f"report-{row[0]}-{user.id}.{fmt}")` | Every part is controlled: an integer from the database, an integer from the session, and a format that was checked against `FORMATS` two lines above. |
+| `path = os.path.join(EXPORT_DIR, f"report-{row[0]}-{user.id}.{fmt}")` | Every part is controlled: an integer from the database, an integer from the session, and a format that was checked against `FORMATS` a few lines above. |
 | `raise ValueError(f"unknown format: {fmt}")` | It repeats the caller's own input to the caller. Ask how the web layer shows it; if it is put into a page, the page must escape it. |
 
 ## What is fine and worth saying

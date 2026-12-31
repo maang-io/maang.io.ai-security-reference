@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import math
 import secrets
 import time
 from collections.abc import Callable
@@ -30,8 +31,9 @@ class TokenStore:
 
     def issue(self, subject: str, ttl_seconds: float) -> str:
         """Create a token for `subject`. This return value is the only copy of the secret."""
-        if not ttl_seconds > 0:
-            raise ValueError("ttl_seconds must be greater than zero")
+        # isfinite refuses infinity (a token that never expires) and NaN.
+        if not (math.isfinite(ttl_seconds) and ttl_seconds > 0):
+            raise ValueError("ttl_seconds must be a finite number greater than zero")
         # `secrets`, not `random`: these values must be impossible to predict.
         token_id = secrets.token_urlsafe(16)
         secret = secrets.token_urlsafe(32)

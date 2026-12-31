@@ -25,6 +25,13 @@ SAMPLES = [
     f'token="unterminated {SECRET}',
     f"Authorization: Bearer {SECRET}",
     "authorization=Basic ZXhhbXBsZTpleGFtcGxl",
+    f"authorization: Token {SECRET}",
+    f'Authorization: Digest username="u", response="{SECRET}", qop=auth',
+    f"authorization: {SECRET} trailing words",
+    f"authorization: Custom {SECRET}",
+    f'{{"authorization": "Bearer {SECRET}", "n": 3}}',
+    f"aws_secret_access_key={SECRET} region=eu-west-1",
+    ("token=a " * 2048)[: 16_384 - 6] + "TAIL99",
     f"Cookie: session={SECRET}; theme=dark",
     f"Set-Cookie: sid={SECRET}; Path=/; HttpOnly",
     f"connecting to postgres://app:{SECRET}@db.example:5432/main",
@@ -63,7 +70,19 @@ def test_key_value_pair_keeps_the_key_and_loses_the_value(line, expected):
     assert redact(line) == expected
 
 
-@pytest.mark.parametrize("key", ["db_password", "access_token", "client_secret", "X-Api-Key"])
+@pytest.mark.parametrize(
+    "key",
+    [
+        "db_password",
+        "access_token",
+        "client_secret",
+        "X-Api-Key",
+        "secret_key",
+        "private_key",
+        "aws_secret_access_key",
+        "AWS_SECRET_ACCESS_KEY",
+    ],
+)
 def test_sensitive_word_as_a_key_suffix_is_redacted(key):
     assert redact(f"{key}={SECRET} ok") == f"{key}=[REDACTED] ok"
     assert redact(f"{key}: {SECRET}") == f"{key}: [REDACTED]"
@@ -85,6 +104,21 @@ def test_authorization_header_keeps_the_scheme_and_loses_the_credential():
     assert redact(f"Authorization: Bearer {SECRET}") == "Authorization: Bearer [REDACTED]"
     assert redact("authorization: Basic ZXhhbXBsZTpleGFtcGxl") == "authorization: Basic [REDACTED]"
     assert redact(f"Proxy-Authorization={SECRET}") == "Proxy-Authorization=[REDACTED]"
+
+
+def test_authorization_value_is_redacted_to_the_end_of_the_line_for_every_scheme():
+    assert redact(f"authorization: Token {SECRET}") == "authorization: Token [REDACTED]"
+    digest = f'Authorization: Digest username="u", response="{SECRET}", qop=auth'
+    assert redact(digest) == "Authorization: Digest [REDACTED]"
+    # An unknown first word may be the credential itself, so it is not kept.
+    assert redact(f"authorization: Custom {SECRET}") == "authorization: [REDACTED]"
+    assert redact(f"authorization: {SECRET} more words") == "authorization: [REDACTED]"
+    # A quoted value ends at its quote, so the rest of a JSON line stays readable.
+    line = f'{{"authorization": "Bearer {SECRET}", "n": 3}}'
+    assert redact(line) == '{"authorization": "[REDACTED]", "n": 3}'
+    assert redact("authorization: ") == "authorization: "
+    # A scheme word is kept only after an authorization key. Here it is the whole password.
+    assert redact("password=basic next=1") == "password=[REDACTED] next=1"
 
 
 def test_cookie_headers_are_redacted_to_the_end_of_the_line():
@@ -148,6 +182,16 @@ def test_long_line_is_truncated_with_a_visible_marker():
     assert len(many) <= 16_384 + len("...[truncated]")
 
 
+def test_line_cut_because_redaction_made_it_longer_also_gets_the_marker():
+    """The input fits the cap, but "token=a" grows to "token=[REDACTED]" and no longer fits."""
+    line = ("token=a " * 2048)[: 16_384 - 6] + "TAIL99"
+    assert len(line) == 16_384
+    out = redact(line)
+    assert "TAIL99" not in out and out.endswith("...[truncated]")
+    assert len(out) <= 16_384 + len("...[truncated]")
+    assert redact(out) == out
+
+
 @pytest.mark.parametrize("line", SAMPLES)
 def test_redacting_twice_gives_the_same_result_as_once(line):
     once = redact(line)
@@ -176,6 +220,10 @@ HOSTILE = {
     "cookie repeated": "cookie=" * 28_000,
     "bearer spaces": "authorization: Bearer" + " " * 200_000,
     "bearer repeated": "authorization=Bearer " * 9_500,
+    "authorization repeated": "authorization" * 15_500,
+    "authorization open quote": 'authorization="' * 13_500,
+    "authorization then spaces": "authorization:" + " " * 200_000,
+    "key word repeated": "secret_access_key" * 12_000,
     "line breaks": "\r\n" * 100_000,
 }
 

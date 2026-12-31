@@ -28,7 +28,9 @@ Two findings: one high, one low.
 
 ```python
 def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
-    return hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, dklen=32)
+    return hashlib.scrypt(
+        password.encode(), salt=salt, n=n, r=r, p=p, maxmem=SCRYPT_MAXMEM, dklen=32
+    )
 
 
 def _hash_password(password: str) -> str:
@@ -43,7 +45,7 @@ def _hash_password(password: str) -> str:
         return hmac.compare_digest(derived, bytes.fromhex(hash_hex))
 ```
 
-The settings are N = 2**14, r = 8, p = 1, the same form as the cryptography lab. They are stored with each hash, so you can raise them later and old rows still verify. On the machine that checked these notes, one scrypt call with these settings took about 30 milliseconds, and one SHA-256 call took less than a hundredth of a millisecond.
+The settings are N = 2**17, r = 8, p = 1. This is the first scrypt setting in the OWASP Password Storage Cheat Sheet, and it is the same as in the course's cryptography lab. One call needs 128 MiB of memory, which is more than the default limit in `hashlib.scrypt`, so the code passes `maxmem` (here 2**28, which is 256 MiB). The settings are stored with each hash, so you can raise them later and old rows still verify. On the machine that checked these notes, one scrypt call with these settings took about 200 milliseconds, and one SHA-256 call took less than a thousandth of a millisecond.
 
 **CWE:** CWE-916 (password hash with too little computational effort).
 
@@ -65,8 +67,14 @@ The settings are N = 2**14, r = 8, p = 1, the same form as the cryptography lab.
 
 ```python
     expected = os.environ["BILLING_SERVICE_TOKEN"]
+    if not expected:
+        raise RuntimeError("BILLING_SERVICE_TOKEN is set but empty")
+    if not isinstance(presented, str) or not presented:
+        return False
     return hmac.compare_digest(presented.encode(), expected.encode())
 ```
+
+The two checks before the comparison are not part of the timing finding. They close a second gap that the fix would otherwise keep: a variable that is set but empty would match an empty header. See the reviewer's questions below.
 
 Compare bytes, not strings. `hmac.compare_digest` raises `TypeError` when given a string with a character outside ASCII, and a header value comes from the caller.
 
@@ -78,13 +86,14 @@ Compare bytes, not strings. `hmac.compare_digest` raises `TypeError` when given 
 - `login` in the sample already compares the two hashes with `hmac.compare_digest`. The author knew the function and missed one place.
 - All SQL uses bound parameters.
 - The email is normalised the same way in `register` and `login`.
-- The token is read with `os.environ[...]`, not `.get(..., "")`. If the variable is missing the call fails with an error. It does not fall back to an empty token that an empty header would match.
+- The token is read with `os.environ[...]`, not `.get(..., "")`. A missing variable is an error (`KeyError`) and not an empty token. That is all the sample does: it has no check for a variable that is present with an empty value.
 - There is a minimum password length.
 
 ## Questions a strong reviewer asks
 
 - How do the existing SHA-256 rows move to scrypt? The usual answer: on the next successful login, verify with the old method once and store the new hash. `_verify_password` in `fixed.py` refuses old rows, so this needs a plan before release.
 - After the fix, `login` for an unknown email returns sooner than for a known one, because no scrypt call runs. Does that matter here? The usual answer is to verify against a fixed dummy hash when the email is unknown.
+- What happens when `BILLING_SERVICE_TOKEN` is set but empty, for example `BILLING_SERVICE_TOKEN=` in a deployment file? In the sample, `"" == ""` is true, so a call with an empty header is trusted. `fixed.py` raises an error for an empty configured token and refuses an empty header. Ask also what the web framework passes when the header is absent: `None` must be refused and must not raise.
 - `register` says "that email is already registered". That tells a caller which emails have accounts. Is that accepted for this product, and where is the rate limit for `login` and `register`?
 
 ## A common weak review

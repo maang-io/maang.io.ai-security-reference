@@ -56,7 +56,7 @@ def within(path: str, prefix: str, *, fold_case: bool) -> bool:
 
 # --- Stage 4: argument patterns ------------------------------------------------------
 
-MAX_TOOL = 128  # characters in a tool name
+MAX_NAME = 128  # characters in a tool name or an argument name
 MAX_VALUE = 4096  # characters in one argument value
 MAX_ARGS = 32
 
@@ -87,12 +87,12 @@ def well_formed(call: object) -> bool:
     """A call is input from a model. Check its shape before anything reads it."""
     if not isinstance(call, Call) or not isinstance(call.tool, str):
         return False
-    if len(call.tool) > MAX_TOOL:
+    if len(call.tool) > MAX_NAME:
         return False
     if not isinstance(call.args, dict) or len(call.args) > MAX_ARGS:
         return False
     return all(
-        isinstance(k, str) and isinstance(v, str) and len(v) <= MAX_VALUE
+        isinstance(k, str) and len(k) <= MAX_NAME and isinstance(v, str) and len(v) <= MAX_VALUE
         for k, v in call.args.items()
     )
 

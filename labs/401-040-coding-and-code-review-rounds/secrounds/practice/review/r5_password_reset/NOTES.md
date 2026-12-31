@@ -19,6 +19,8 @@ No finding. This code is fine.
 | `hmac.compare_digest(row[0], digest)` after the lookup | It repeats what the query already decided. It is harmless, and it keeps the code safe if someone later changes the lookup. |
 | The `SELECT` in `complete_reset` runs before `with db:` | Two requests could both read the token as unused. Only one can win, because the `UPDATE ... AND used = 0` changes one row for the first and none for the second, and the code checks `rowcount`. The claim and the password change are in one transaction. |
 | `if row is not None:` in `request_reset` | It looks like the code treats known and unknown emails differently. It does, inside. The caller gets `GENERIC_RESPONSE` in both cases. |
+| `len(new_password) < MIN_PASSWORD_LENGTH` shares a line with the expiry check | A short password and an expired token both return `False`, and both return before the token is claimed. So a refused password does not use up the token, and the person can try again with the same link. |
+| `hashlib.scrypt(..., maxmem=2**28, **SCRYPT)` | The settings are N = 2**17, r = 8, p = 1, the first scrypt setting in the OWASP Password Storage Cheat Sheet. They need 128 MiB, which is more than the default limit in `hashlib.scrypt`, so `maxmem` is required and is not a weakening. |
 | `now` is a parameter | The caller passes the time so that tests can control it. The expiry check is `now >= expires_at`, so a token is refused from the exact moment it expires. |
 
 ## What is fine and worth saying
@@ -27,9 +29,10 @@ No finding. This code is fine.
 - The token is single use, and a finished reset deletes the user's other unused tokens.
 - The token expires after 30 minutes.
 - The new password is stored with scrypt and a new salt, with the settings kept in the stored value.
+- There is a minimum length for the new password (`MIN_PASSWORD_LENGTH = 10`), checked before the token is claimed. An empty password is refused.
 - The email is sent to the address stored on the account, not to the text the caller typed.
 - All SQL uses bound parameters.
-- `complete_reset` gives one answer, `False`, for an unknown, used or expired token.
+- `complete_reset` gives one answer, `False`, for an unknown, used or expired token and for a password that is too short. Ask how the page tells the person that the password was the problem.
 
 ## Questions a strong reviewer asks
 
@@ -37,7 +40,7 @@ These are questions about the code around this file. They are not findings in it
 
 - Where is the rate limit for `request_reset`? Nothing here stops one caller from queueing many emails to one person. Ask where that control lives before you call it missing.
 - Does a completed reset end the user's existing sessions? Someone who resets because their account was taken over expects the other person to be signed out. This file does not do it, so ask which component does.
-- Where is the rule for the new password (length, known leaked passwords)? `register` usually has one, and `complete_reset` should apply the same rule.
+- Is the length rule here the same as the rule in `register`, and is there one shared place for it? This file has its own `MIN_PASSWORD_LENGTH`, and two copies of a rule can drift apart. Ask also whether new passwords are checked against known leaked passwords.
 
 A smaller remark you may add: `request_reset` does a little more work for a known email than for an unknown one, so the response time differs slightly. If the email is sent by a background worker, as the `outbox` table suggests, the difference is two small inserts. Mention it, and do not rate it.
 

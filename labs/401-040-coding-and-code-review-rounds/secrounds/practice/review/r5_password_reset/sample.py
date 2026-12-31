@@ -1,7 +1,5 @@
 """Password reset by an emailed link."""
 
-from __future__ import annotations
-
 import hashlib
 import hmac
 import secrets
@@ -11,7 +9,9 @@ from datetime import datetime, timedelta
 BASE_URL = "https://accounts.shop.example"
 TOKEN_LIFETIME = timedelta(minutes=30)
 GENERIC_RESPONSE = "If that address has an account, we have sent it a reset link."
-SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**14, 8, 1
+MIN_PASSWORD_LENGTH = 10
+# scrypt cost settings. They need 128 MiB, so the call must raise hashlib's default limit.
+SCRYPT = {"n": 2**17, "r": 8, "p": 1}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -31,8 +31,8 @@ def _digest(token: str) -> str:
 
 def _hash_password(password: str) -> str:
     salt = secrets.token_bytes(16)
-    derived = hashlib.scrypt(password.encode(), salt=salt, n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P)
-    return f"scrypt${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}${salt.hex()}${derived.hex()}"
+    derived = hashlib.scrypt(password.encode(), salt=salt, maxmem=2**28, **SCRYPT)
+    return f"scrypt${SCRYPT['n']}${SCRYPT['r']}${SCRYPT['p']}${salt.hex()}${derived.hex()}"
 
 
 def request_reset(db: sqlite3.Connection, email: str, *, now: datetime) -> str:
@@ -57,7 +57,7 @@ def request_reset(db: sqlite3.Connection, email: str, *, now: datetime) -> str:
 
 
 def complete_reset(db: sqlite3.Connection, token: str, new_password: str, *, now: datetime) -> bool:
-    """Set a new password if the token is known, unused and not expired."""
+    """Set a new password if it is long enough and the token is known, unused and not expired."""
     digest = _digest(token)
     row = db.execute(
         "SELECT token_digest, user_id, expires_at FROM reset_tokens WHERE token_digest = ?",
@@ -66,7 +66,7 @@ def complete_reset(db: sqlite3.Connection, token: str, new_password: str, *, now
     if row is None or not hmac.compare_digest(row[0], digest):
         return False
     _, user_id, expires_at = row
-    if now >= datetime.fromisoformat(expires_at):
+    if now >= datetime.fromisoformat(expires_at) or len(new_password) < MIN_PASSWORD_LENGTH:
         return False
     new_hash = _hash_password(new_password)
     with db:

@@ -68,6 +68,8 @@ class ChainedLog:
 
 def verify(entries: list[dict], *, expected_head: str | None = None) -> VerifyResult:
     """Recompute the chain. `expected_head` must come from a place the log's writer cannot edit."""
+    if not isinstance(entries, list):
+        return VerifyResult(False, None, "entries is not a list")
     prev = GENESIS
     for position, entry in enumerate(entries):
         if not isinstance(entry, dict) or not {"index", "record", "prev", "hash"} <= entry.keys():
@@ -79,7 +81,7 @@ def verify(entries: list[dict], *, expected_head: str | None = None) -> VerifyRe
             return VerifyResult(False, position, "prev does not match the entry before")
         try:
             expected = _entry_hash(prev, position, _canonical(entry["record"]))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, RecursionError):  # RecursionError: nested too deeply
             return VerifyResult(False, position, "record cannot be encoded")
         if entry["hash"] != expected:
             return VerifyResult(False, position, "hash does not match the entry's content")

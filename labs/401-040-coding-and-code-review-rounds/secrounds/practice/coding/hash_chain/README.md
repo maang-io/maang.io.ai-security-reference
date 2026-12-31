@@ -61,7 +61,7 @@ Do not open `solution.py`, and do not read below this line, before the timer end
 | The caller keeps the dict | Stores the caller's object. When the caller changes it later, the log fails its own check. | Stores a copy parsed back from the canonical bytes, and returns copies from `entries`. |
 | Empty log | Fails on `entries[-1]`. | Verifies, and its head is the genesis value. |
 | Entries cut off the END | Reports `ok`, and the author believes the log is complete. | Reports `ok` only for the chain. Takes `expected_head` from outside the log and fails when the head differs. |
-| The verifier's own input | Raises `KeyError` on a damaged entry. | Returns a failed result with the index. A verifier reads data that may be hostile. |
+| The verifier's own input | Raises `KeyError` on a damaged entry, `TypeError` when the input is not a list, or `RecursionError` on a record that is nested very deeply. | Returns a failed result for each of these, with the index when one entry is at fault. A verifier reads data that may be hostile. |
 
 ## Follow-ups an interviewer may ask
 
