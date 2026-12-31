@@ -51,7 +51,7 @@ docker run --rm --interactive --tty \
 |---|---|
 | `--cap-add SYS_ADMIN` | Creating a namespace, mounting a filesystem and setting a hostname all need the `CAP_SYS_ADMIN` capability, which Docker removes by default. Docker's default system call filter also allows `unshare`, `mount` and `setns` only to a container that holds it. |
 | `--security-opt apparmor=unconfined` | On a Linux host, Docker's default AppArmor profile refuses `mount()` even with the capability. Docker Desktop has no AppArmor, so there the flag changes nothing. |
-| `--volume …:/repo:ro` | The code, mounted read-only. Nothing in the lab can change your files. |
+| `--volume …:/repo:ro` | The code, mounted read-only. This stops accidental writes. It is not a guarantee: root in the box holds `CAP_SYS_ADMIN` and can remount `/repo` read-write. |
 
 Not used, and not needed: `--privileged`, `--pid=host`, `--network=host`,
 `--security-opt seccomp=unconfined`. Docker's own filter stays on, and step 2 shows one call

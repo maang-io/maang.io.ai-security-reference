@@ -12,7 +12,7 @@
 #   --security-opt apparmor=unconfined On a Linux host, Docker's AppArmor profile refuses
 #                                      mount() even with the capability. Docker Desktop
 #                                      has no AppArmor, so there this flag changes nothing.
-#   -v <repo>:/repo:ro                 The code, read-only. The lab cannot change your files.
+#   -v <repo>:/repo:ro                 The code, read-only. Stops accidental writes; root with SYS_ADMIN can remount it.
 # Not used: --privileged, --pid=host, --network=host, seccomp=unconfined.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
