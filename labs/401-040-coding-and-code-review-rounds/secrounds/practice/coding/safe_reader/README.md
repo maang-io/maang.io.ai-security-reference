@@ -18,6 +18,9 @@ def read_under(base: str, user_path: str, *, max_bytes: int = 1_000_000) -> byte
 `read_under` returns the content of a regular file inside `base`. For everything else it
 raises `Refused`. The message of `Refused` must not contain the resolved filesystem path.
 
+`user_path` names a file relative to `base`. An absolute `user_path` is refused, even when it
+points inside `base`. One test checks this.
+
 ## Time
 
 35 minutes, then stop. Stop even if you have not finished: the review of what you missed is
